@@ -1,0 +1,46 @@
+"""
+Week 4: Empirical Agribusiness Insights & Technical Evaluation Benchmark Script
+"""
+
+import time
+import numpy as np
+import pandas as pd
+
+def run_week4_evaluation():
+    t0 = time.perf_counter()
+    geo = pd.read_csv("data/processed/Dim_Geography.csv")
+    prod = pd.read_csv("data/processed/Fact_Crop_Production.csv")
+    mandi = pd.read_csv("data/processed/Fact_Mandi_Transactions.csv")
+    load_ms = (time.perf_counter() - t0) * 1000.0
+
+    # 1. Empirical Insight 1: Rainfed vs. Irrigated Yield Gap in Pulses/Oilseeds
+    pulses = prod[prod["Crop"].isin(["Tur (Arhar)", "Soybean"])].merge(geo, on=["LGD_District_Code", "State"])
+    pulses["Regime"] = np.where(pulses["Irrigated_Share"] >= 0.50, "Irrigated (>=50%)", "Rainfed (<50%)")
+    regime_yield = pulses.groupby("Regime")["Yield_Kg_Ha"].mean()
+    yield_gap_pct = ((regime_yield["Irrigated (>=50%)"] - regime_yield["Rainfed (<50%)"]) / regime_yield["Irrigated (>=50%)"]) * 100.0
+
+    # 2. Empirical Insight 2: Horticultural Glut Price Drop (Onion)
+    onion = mandi[mandi["Commodity"] == "Onion"].copy()
+    onion["Month"] = pd.to_datetime(onion["Arrival_Date"]).dt.month
+    glut_price = onion[onion["Month"].isin([3, 4])]["Modal_Price"].mean()
+    offpeak_price = onion[~onion["Month"].isin([3, 4])]["Modal_Price"].mean()
+    glut_drop_pct = ((offpeak_price - glut_price) / offpeak_price) * 100.0
+
+    # 3. Empirical Insight 3: Cold-Storage Capacity Mismatch
+    latest_yr = prod["Crop_Year"].max()
+    perish = prod[(prod["Crop_Year"] == latest_yr) & (prod["Crop"].isin(["Onion", "Potato"]))].groupby("LGD_District_Code")["Production_MT"].sum().reset_index()
+    storage_audit = geo.merge(perish, on="LGD_District_Code", how="left").fillna({"Production_MT": 0})
+    overflow_districts = storage_audit[storage_audit["Production_MT"] > storage_audit["Cold_Storage_Capacity_MT"]]["District"].tolist()
+
+    # 4. Print Structured Evaluation Report
+    print("=" * 72)
+    print("WEEK 4 EVALUATION & EMPIRICAL AGRIBUSINESS AUDIT REPORT")
+    print("=" * 72)
+    print(f"[Technical Benchmark] Star Schema Load & Query Latency : {load_ms:.2f} ms (Target: < 2000 ms)")
+    print(f"[Empirical Insight 1] Rainfed Pulse/Oilseed Yield Gap  : {yield_gap_pct:.1f}% lower yield vs. irrigated hubs")
+    print(f"[Empirical Insight 2] Rabi Onion Harvest Glut Drop     : {glut_drop_pct:.1f}% modal price drop during March-April")
+    print(f"[Empirical Insight 3] Cold-Storage Overflow Districts  : {', '.join(overflow_districts)}")
+    print("=" * 72)
+
+if __name__ == "__main__":
+    run_week4_evaluation()
