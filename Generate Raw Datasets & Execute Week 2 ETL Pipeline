@@ -1,0 +1,2 @@
+python week2_etl_and_modeling/01_generate_agri_datasets.py
+python week2_etl_and_modeling/02_etl_lgd_harmonization.py
